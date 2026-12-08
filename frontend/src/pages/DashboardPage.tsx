@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Navbar from '../components/Navbar'
 import StatsCards from '../components/StatsCards'
@@ -8,6 +8,7 @@ import AddEditModal from '../components/AddEditModal'
 import {
   Application,
   AppStatus,
+  PagedResponse,
   getApplications,
   createApplication,
   updateApplication,
@@ -22,6 +23,7 @@ export default function DashboardPage() {
   const queryClient = useQueryClient()
   const [view, setView] = useState<'table' | 'kanban'>('table')
   const [filterStatus, setFilterStatus] = useState<AppStatus | undefined>(undefined)
+  const [page, setPage] = useState(0)
   const [modalOpen, setModalOpen] = useState(false)
   const [selectedApp, setSelectedApp] = useState<Application | null>(null)
   const [analysisResult, setAnalysisResult] = useState<{ id: string; data: AnalyzeResponse } | null>(null)
@@ -32,8 +34,8 @@ export default function DashboardPage() {
   })
 
   const { data: appsData, isLoading } = useQuery({
-    queryKey: ['applications', filterStatus],
-    queryFn: () => getApplications(filterStatus),
+    queryKey: ['applications', filterStatus, page],
+    queryFn: () => getApplications(filterStatus, page),
   })
 
   const createMutation = useMutation({
@@ -65,7 +67,23 @@ export default function DashboardPage() {
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: AppStatus }) => updateStatus(id, status),
-    onSuccess: () => {
+    onMutate: async ({ id, status }) => {
+      await queryClient.cancelQueries({ queryKey: ['applications', filterStatus, page] })
+      const previous = queryClient.getQueryData<PagedResponse<Application>>(['applications', filterStatus, page])
+      if (previous) {
+        queryClient.setQueryData<PagedResponse<Application>>(['applications', filterStatus, page], {
+          ...previous,
+          content: previous.content.map(app => (app.id === id ? { ...app, status } : app)),
+        })
+      }
+      return { previous }
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(['applications', filterStatus, page], context.previous)
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['applications'] })
       queryClient.invalidateQueries({ queryKey: ['dashboardStats'] })
     },
@@ -80,32 +98,36 @@ export default function DashboardPage() {
     },
   })
 
-  const handleSave = (formData: Partial<Application>) => {
+  const handleSave = useCallback((formData: Partial<Application>) => {
     if (selectedApp) {
       updateMutation.mutate({ id: selectedApp.id, data: formData })
     } else {
       createMutation.mutate(formData)
     }
-  }
+  }, [selectedApp, updateMutation, createMutation])
 
-  const handleEdit = (app: Application) => {
+  const handleEdit = useCallback((app: Application) => {
     setSelectedApp(app)
     setModalOpen(true)
-  }
+  }, [])
 
-  const handleDelete = (id: string) => {
+  const handleDelete = useCallback((id: string) => {
     if (window.confirm('Are you sure you want to delete this job application?')) {
       deleteMutation.mutate(id)
     }
-  }
+  }, [deleteMutation])
 
-  const handleStatusChange = (id: string, newStatus: AppStatus) => {
+  const handleStatusChange = useCallback((id: string, newStatus: AppStatus) => {
     statusMutation.mutate({ id, status: newStatus })
-  }
+  }, [statusMutation])
 
-  const handleAnalyze = (id: string) => {
+  const handleAnalyze = useCallback((id: string) => {
     analyzeMutation.mutate(id)
-  }
+  }, [analyzeMutation])
+
+  const handleCloseModal = useCallback(() => {
+    setModalOpen(false)
+  }, [])
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
@@ -149,7 +171,7 @@ export default function DashboardPage() {
             <button
               onClick={() => setView('table')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                view === 'table' ? 'bg-blue-600 text-white shadow-xs' : 'bg-white text-gray-600 border'
+                view === 'table' ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-gray-600 border'
               }`}
             >
               📄 Table View
@@ -157,7 +179,7 @@ export default function DashboardPage() {
             <button
               onClick={() => setView('kanban')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                view === 'kanban' ? 'bg-blue-600 text-white shadow-xs' : 'bg-white text-gray-600 border'
+                view === 'kanban' ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-gray-600 border'
               }`}
             >
               📋 Kanban Board
@@ -167,7 +189,10 @@ export default function DashboardPage() {
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <select
               value={filterStatus || ''}
-              onChange={e => setFilterStatus((e.target.value as AppStatus) || undefined)}
+              onChange={e => {
+                setFilterStatus((e.target.value as AppStatus) || undefined)
+                setPage(0)
+              }}
               className="px-3 py-1.5 border rounded-lg text-xs font-semibold text-gray-700 bg-white outline-none"
             >
               <option value="">All Statuses</option>
@@ -206,11 +231,35 @@ export default function DashboardPage() {
             onEdit={handleEdit}
           />
         )}
+
+        {appsData && appsData.totalPages > 1 && (
+          <div className="mt-4 flex items-center justify-between text-xs text-gray-600">
+            <span>
+              Page {appsData.page + 1} of {appsData.totalPages} ({appsData.totalElements} total)
+            </span>
+            <div className="flex gap-2">
+              <button
+                disabled={page === 0}
+                onClick={() => setPage(p => Math.max(0, p - 1))}
+                className="px-3 py-1 bg-white border rounded-lg font-semibold disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                disabled={page + 1 >= appsData.totalPages}
+                onClick={() => setPage(p => p + 1)}
+                className="px-3 py-1 bg-white border rounded-lg font-semibold disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </main>
 
       <AddEditModal
         isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={handleCloseModal}
         onSave={handleSave}
         application={selectedApp}
       />

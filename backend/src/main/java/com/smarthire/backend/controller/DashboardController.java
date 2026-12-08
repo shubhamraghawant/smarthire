@@ -2,6 +2,7 @@ package com.smarthire.backend.controller;
 
 import com.smarthire.backend.dto.DashboardStats;
 import com.smarthire.backend.repository.UserRepository;
+import com.smarthire.backend.security.CustomUserDetails;
 import com.smarthire.backend.service.DashboardService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -29,7 +30,9 @@ public class DashboardController {
     @GetMapping("/stats")
     @Operation(summary = "Get application statistics for the authenticated user")
     public ResponseEntity<DashboardStats> getStats(@AuthenticationPrincipal UserDetails userDetails) {
-        UUID userId = userRepository.findByEmail(userDetails.getUsername())
+        UUID userId = userDetails instanceof CustomUserDetails customUser
+                ? customUser.getId()
+                : userRepository.findByEmail(userDetails.getUsername())
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userDetails.getUsername()))
                 .getId();
         return ResponseEntity.ok(dashboardService.getStats(userId));

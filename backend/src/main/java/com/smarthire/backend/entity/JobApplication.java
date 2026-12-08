@@ -11,7 +11,10 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
-@Table(name = "job_applications")
+@Table(name = "job_applications", indexes = {
+        @Index(name = "idx_job_apps_user_created", columnList = "user_id, created_at"),
+        @Index(name = "idx_job_apps_user_status_created", columnList = "user_id, status, created_at")
+})
 @EntityListeners(AuditingEntityListener.class)
 @Getter
 @Setter

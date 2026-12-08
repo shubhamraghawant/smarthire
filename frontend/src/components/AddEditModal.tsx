@@ -53,7 +53,7 @@ export default function AddEditModal({ isOpen, onClose, onSave, application }: P
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
       <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto">
         <div className="flex justify-between items-center mb-5 border-b pb-3">
           <h2 className="text-xl font-bold text-gray-900">

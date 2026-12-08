@@ -3,6 +3,7 @@ package com.smarthire.backend.controller;
 import com.smarthire.backend.dto.*;
 import com.smarthire.backend.entity.ApplicationStatus;
 import com.smarthire.backend.repository.UserRepository;
+import com.smarthire.backend.security.CustomUserDetails;
 import com.smarthire.backend.service.ApplicationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -27,6 +28,9 @@ public class ApplicationController {
     private final UserRepository userRepository;
 
     private UUID getUserId(UserDetails userDetails) {
+        if (userDetails instanceof CustomUserDetails customUser) {
+            return customUser.getId();
+        }
         return userRepository.findByEmail(userDetails.getUsername())
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userDetails.getUsername()))
                 .getId();
@@ -80,7 +84,7 @@ public class ApplicationController {
     @Operation(summary = "Update application status only")
     public ResponseEntity<ApplicationResponse> updateStatus(
             @PathVariable UUID id,
-            @RequestBody UpdateStatusRequest request,
+            @Valid @RequestBody UpdateStatusRequest request,
             @AuthenticationPrincipal UserDetails userDetails) {
         return ResponseEntity.ok(applicationService.updateStatus(id, getUserId(userDetails), request.getStatus()));
     }

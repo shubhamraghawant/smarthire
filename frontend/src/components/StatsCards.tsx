@@ -1,11 +1,12 @@
+import { memo, useMemo } from 'react'
 import { DashboardStats } from '../api/applications'
 
 interface Props {
   stats: DashboardStats
 }
 
-export default function StatsCards({ stats }: Props) {
-  const cards = [
+function StatsCards({ stats }: Props) {
+  const cards = useMemo(() => [
     { label: 'Total Apps', value: stats.total, icon: '💼', color: 'border-l-blue-500' },
     { label: 'Applied', value: stats.applied, icon: '📤', color: 'border-l-sky-500' },
     { label: 'Screening', value: stats.screening, icon: '🔍', color: 'border-l-amber-500' },
@@ -13,7 +14,7 @@ export default function StatsCards({ stats }: Props) {
     { label: 'Offers', value: stats.offerReceived, icon: '🎉', color: 'border-l-emerald-500' },
     { label: 'Rejected', value: stats.rejected, icon: '🚫', color: 'border-l-rose-500' },
     { label: 'Avg Match', value: `${stats.avgMatchScore}%`, icon: '🤖', color: 'border-l-indigo-500' },
-  ]
+  ], [stats])
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3 mb-6">
@@ -29,3 +30,5 @@ export default function StatsCards({ stats }: Props) {
     </div>
   )
 }
+
+export default memo(StatsCards)

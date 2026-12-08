@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { Application } from '../api/applications'
 import StatusBadge from './StatusBadge'
 
@@ -8,7 +9,7 @@ interface Props {
   onAnalyze: (id: string) => void
 }
 
-export default function ApplicationTable({ applications, onEdit, onDelete, onAnalyze }: Props) {
+function ApplicationTable({ applications, onEdit, onDelete, onAnalyze }: Props) {
   if (applications.length === 0) {
     return (
       <div className="bg-white rounded-xl p-12 text-center border border-gray-200">
@@ -95,3 +96,5 @@ export default function ApplicationTable({ applications, onEdit, onDelete, onAna
     </div>
   )
 }
+
+export default memo(ApplicationTable)

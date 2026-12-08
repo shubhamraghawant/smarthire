@@ -1,7 +1,6 @@
 package com.smarthire.backend.service;
 
 import com.smarthire.backend.dto.DashboardStats;
-import com.smarthire.backend.entity.ApplicationStatus;
 import com.smarthire.backend.repository.JobApplicationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,28 +18,26 @@ public class DashboardService {
 
     @Transactional(readOnly = true)
     public DashboardStats getStats(UUID userId) {
-        long total = applicationRepository.countByUserId(userId);
-        long applied = applicationRepository.countByUserIdAndStatus(userId, ApplicationStatus.APPLIED);
-        long screening = applicationRepository.countByUserIdAndStatus(userId, ApplicationStatus.SCREENING);
-        long interviewScheduled = applicationRepository.countByUserIdAndStatus(userId, ApplicationStatus.INTERVIEW_SCHEDULED);
-        long offerReceived = applicationRepository.countByUserIdAndStatus(userId, ApplicationStatus.OFFER_RECEIVED);
-        long rejected = applicationRepository.countByUserIdAndStatus(userId, ApplicationStatus.REJECTED);
+        Instant weekAgo = Instant.now().minus(7, ChronoUnit.DAYS);
+        JobApplicationRepository.DashboardStatsProjection stats =
+                applicationRepository.aggregateStatsByUserId(userId, weekAgo);
 
-        Double avgScoreRaw = applicationRepository.avgMatchScoreByUserId(userId);
+        if (stats == null) {
+            return DashboardStats.builder().build();
+        }
+
+        Double avgScoreRaw = stats.getAvgMatchScore();
         double avgMatchScore = avgScoreRaw != null ? Math.round(avgScoreRaw * 10.0) / 10.0 : 0.0;
 
-        Instant weekAgo = Instant.now().minus(7, ChronoUnit.DAYS);
-        long appliedThisWeek = applicationRepository.countByUserIdAndCreatedAtAfter(userId, weekAgo);
-
         return DashboardStats.builder()
-                .total(total)
-                .applied(applied)
-                .screening(screening)
-                .interviewScheduled(interviewScheduled)
-                .offerReceived(offerReceived)
-                .rejected(rejected)
+                .total(stats.getTotal())
+                .applied(stats.getApplied())
+                .screening(stats.getScreening())
+                .interviewScheduled(stats.getInterviewScheduled())
+                .offerReceived(stats.getOfferReceived())
+                .rejected(stats.getRejected())
                 .avgMatchScore(avgMatchScore)
-                .appliedThisWeek(appliedThisWeek)
+                .appliedThisWeek(stats.getAppliedThisWeek())
                 .build();
     }
 }
