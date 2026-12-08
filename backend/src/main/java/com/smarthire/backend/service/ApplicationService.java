@@ -25,6 +25,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ApplicationService {
 
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final JobApplicationRepository applicationRepository;
     private final UserRepository userRepository;
     private final MatchScorerService matchScorerService;
@@ -66,6 +68,9 @@ public class ApplicationService {
     @Transactional
     public ApplicationResponse updateStatus(UUID id, UUID userId, ApplicationStatus status) {
         JobApplication application = findAndVerifyOwnership(id, userId);
+        if (application.getStatus() == status) {
+            return toResponse(application);
+        }
         application.setStatus(status);
         return toResponse(applicationRepository.save(application));
     }
@@ -83,7 +88,9 @@ public class ApplicationService {
 
     @Transactional(readOnly = true)
     public PagedResponse<ApplicationResponse> getAll(UUID userId, ApplicationStatus status, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by("createdAt").descending());
         Page<JobApplication> result;
 
         if (status != null) {
@@ -123,7 +130,7 @@ public class ApplicationService {
     }
 
     private JobApplication findAndVerifyOwnership(UUID id, UUID userId) {
-        JobApplication application = applicationRepository.findById(id)
+        JobApplication application = applicationRepository.findWithUserById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Application not found with id: " + id));
         if (!application.getUser().getId().equals(userId)) {
             throw new AccessDeniedException("You do not have permission to access this application");

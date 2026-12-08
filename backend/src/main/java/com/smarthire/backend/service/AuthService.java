@@ -5,16 +5,16 @@ import com.smarthire.backend.dto.LoginRequest;
 import com.smarthire.backend.dto.RegisterRequest;
 import com.smarthire.backend.entity.User;
 import com.smarthire.backend.repository.UserRepository;
+import com.smarthire.backend.security.CustomUserDetails;
 import com.smarthire.backend.security.JwtUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-
-import java.util.Collections;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -24,8 +24,8 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final AuthenticationManager authenticationManager;
-    private final UserDetailsService userDetailsService;
 
+    @Transactional
     public AuthResponse register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new IllegalArgumentException("Email already registered: " + request.getEmail());
@@ -39,8 +39,8 @@ public class AuthService {
 
         userRepository.save(user);
 
-        UserDetails userDetails = new org.springframework.security.core.userdetails.User(
-                user.getEmail(), user.getPassword(), Collections.emptyList()
+        UserDetails userDetails = new CustomUserDetails(
+                user.getId(), user.getName(), user.getEmail(), user.getPassword()
         );
         String token = jwtUtil.generateToken(userDetails);
 
@@ -53,14 +53,26 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
-        authenticationManager.authenticate(
+        Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
         );
 
+        Object principal = authentication.getPrincipal();
+        if (principal instanceof CustomUserDetails customUser) {
+            String token = jwtUtil.generateToken(customUser);
+            return AuthResponse.builder()
+                    .token(token)
+                    .userId(customUser.getId())
+                    .name(customUser.getName())
+                    .email(customUser.getEmail())
+                    .build();
+        }
+
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
-
-        UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
+        UserDetails userDetails = new CustomUserDetails(
+                user.getId(), user.getName(), user.getEmail(), user.getPassword()
+        );
         String token = jwtUtil.generateToken(userDetails);
 
         return AuthResponse.builder()

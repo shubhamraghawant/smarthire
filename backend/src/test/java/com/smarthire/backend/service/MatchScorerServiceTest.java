@@ -46,4 +46,25 @@ class MatchScorerServiceTest {
         AnalyzeResponse result = service.analyze(jd, resume);
         assertThat(result.getSuggestion()).isNotBlank();
     }
+
+    @Test
+    void shouldRankMissingSkillsByFrequencyAndCapAtTen() {
+        String jd = "kafka kafka kafka docker docker redis aws gcp azure kubernetes terraform graphql grpc rabbitmq elastic";
+        String resume = "java spring";
+        AnalyzeResponse result = service.analyze(jd, resume);
+        assertThat(result.getMissingSkills()).hasSize(10);
+        assertThat(result.getMissingSkills().get(0)).isEqualTo("kafka");
+        assertThat(result.getMissingSkills().get(1)).isEqualTo("docker");
+    }
+
+    @Test
+    void shouldHandleBlankInputsGracefully() {
+        AnalyzeResponse noJd = service.analyze("  ", "Java Spring Boot");
+        assertThat(noJd.getMatchScore()).isZero();
+        assertThat(noJd.getMatchedSkills()).isEmpty();
+
+        AnalyzeResponse noResume = service.analyze("Java Spring Boot", "");
+        assertThat(noResume.getMatchScore()).isZero();
+        assertThat(noResume.getMissingSkills()).isEmpty();
+    }
 }

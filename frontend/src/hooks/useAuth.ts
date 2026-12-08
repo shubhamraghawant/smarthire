@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 
 export interface User {
   userId: string
@@ -6,23 +6,31 @@ export interface User {
   email: string
 }
 
-export function useAuth() {
-  const [user, setUser] = useState<User | null>(() => {
-    const stored = localStorage.getItem('user')
-    return stored ? JSON.parse(stored) : null
-  })
+function readStoredUser(): User | null {
+  const stored = localStorage.getItem('user')
+  if (!stored) return null
+  try {
+    return JSON.parse(stored) as User
+  } catch {
+    localStorage.removeItem('user')
+    return null
+  }
+}
 
-  const loginUser = (token: string, userData: User) => {
+export function useAuth() {
+  const [user, setUser] = useState<User | null>(readStoredUser)
+
+  const loginUser = useCallback((token: string, userData: User) => {
     localStorage.setItem('token', token)
     localStorage.setItem('user', JSON.stringify(userData))
     setUser(userData)
-  }
+  }, [])
 
-  const logout = () => {
+  const logout = useCallback(() => {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     setUser(null)
-  }
+  }, [])
 
   return { user, loginUser, logout, isAuthenticated: !!user }
 }

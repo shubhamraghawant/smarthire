@@ -6,9 +6,14 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
+    open-in-view: false
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc:
+          batch_size: 25
+        order_inserts: true
+        order_updates: true
     show-sql: false
   data:
     jpa:
@@ -28,6 +33,9 @@ springdoc:
 
 server:
   port: 8080
+  compression:
+    enabled: true
+    min-response-size: 1024
 
 management:
   endpoints:

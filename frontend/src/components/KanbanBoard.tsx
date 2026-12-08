@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { memo, useMemo, useState } from 'react'
 import { Application, AppStatus } from '../api/applications'
 
 interface Props {
@@ -15,28 +15,48 @@ const COLUMNS: { status: AppStatus; title: string; color: string }[] = [
   { status: 'REJECTED', title: 'Rejected', color: 'border-rose-400 bg-rose-50/40' },
 ]
 
-export default function KanbanBoard({ applications, onStatusChange, onEdit }: Props) {
-  const [draggedAppId, setDraggedAppId] = useState<string | null>(null)
+function KanbanBoard({ applications, onStatusChange, onEdit }: Props) {
+  const [draggedApp, setDraggedApp] = useState<{ id: string; status: AppStatus } | null>(null)
 
-  const handleDragStart = (id: string) => {
-    setDraggedAppId(id)
+  const groupedByStatus = useMemo(() => {
+    const map: Record<AppStatus, Application[]> = {
+      APPLIED: [],
+      SCREENING: [],
+      INTERVIEW_SCHEDULED: [],
+      OFFER_RECEIVED: [],
+      REJECTED: [],
+    }
+    for (const app of applications) {
+      map[app.status]?.push(app)
+    }
+    return map
+  }, [applications])
+
+  const handleDragStart = (app: Application) => {
+    setDraggedApp({ id: app.id, status: app.status })
+  }
+
+  const handleDragEnd = () => {
+    setDraggedApp(null)
   }
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault()
   }
 
-  const handleDrop = (status: AppStatus) => {
-    if (draggedAppId) {
-      onStatusChange(draggedAppId, status)
-      setDraggedAppId(null)
+  const handleDrop = (targetStatus: AppStatus) => {
+    if (draggedApp) {
+      if (draggedApp.status !== targetStatus) {
+        onStatusChange(draggedApp.id, targetStatus)
+      }
+      setDraggedApp(null)
     }
   }
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
       {COLUMNS.map(col => {
-        const items = applications.filter(a => a.status === col.status)
+        const items = groupedByStatus[col.status]
         return (
           <div
             key={col.status}
@@ -56,9 +76,10 @@ export default function KanbanBoard({ applications, onStatusChange, onEdit }: Pr
                 <div
                   key={app.id}
                   draggable
-                  onDragStart={() => handleDragStart(app.id)}
+                  onDragStart={() => handleDragStart(app)}
+                  onDragEnd={handleDragEnd}
                   onClick={() => onEdit(app)}
-                  className="bg-white p-3 rounded-lg shadow-xs border border-gray-200 cursor-grab hover:shadow-md transition active:cursor-grabbing"
+                  className="bg-white p-3 rounded-lg shadow-sm border border-gray-200 cursor-grab hover:shadow-md transition active:cursor-grabbing"
                 >
                   <div className="font-bold text-sm text-gray-900">{app.companyName}</div>
                   <div className="text-xs text-gray-600 mb-2">{app.role}</div>
@@ -84,3 +105,5 @@ export default function KanbanBoard({ applications, onStatusChange, onEdit }: Pr
     </div>
   )
 }
+
+export default memo(KanbanBoard)
